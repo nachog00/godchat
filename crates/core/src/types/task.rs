@@ -147,6 +147,54 @@ pub enum AnyTask {
     Stale(Task<Stale>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransitionError {
+    pub from: TaskStatus,
+    pub to: TaskStatus,
+}
+
+impl AnyTask {
+    pub fn status(&self) -> TaskStatus {
+        match self {
+            Self::Conceptualizing(_) => TaskStatus::Conceptualizing,
+            Self::Planning(_) => TaskStatus::Planning,
+            Self::Executing(_) => TaskStatus::Executing,
+            Self::Reviewing(_) => TaskStatus::Reviewing,
+            Self::Completed(_) => TaskStatus::Completed,
+            Self::Blocked(_) => TaskStatus::Blocked,
+            Self::Stale(_) => TaskStatus::Stale,
+        }
+    }
+
+    pub fn transition(self, to: TaskStatus) -> Result<TaskSummary, TransitionError> {
+        let from = self.status();
+        match (self, to) {
+            (Self::Conceptualizing(t), TaskStatus::Planning) => Ok(t.plan().to_summary()),
+            (Self::Conceptualizing(t), TaskStatus::Executing) => Ok(t.execute().to_summary()),
+            (Self::Planning(t), TaskStatus::Executing) => Ok(t.execute().to_summary()),
+            (Self::Planning(t), TaskStatus::Blocked) => Ok(t.block().to_summary()),
+            (Self::Executing(t), TaskStatus::Reviewing) => Ok(t.review().to_summary()),
+            (Self::Executing(t), TaskStatus::Blocked) => Ok(t.block().to_summary()),
+            (Self::Reviewing(t), TaskStatus::Executing) => Ok(t.revise().to_summary()),
+            (Self::Blocked(t), TaskStatus::Planning) => Ok(t.plan().to_summary()),
+            (Self::Blocked(t), TaskStatus::Executing) => Ok(t.execute().to_summary()),
+            (Self::Stale(t), TaskStatus::Conceptualizing) => Ok(t.resume_conceptualizing().to_summary()),
+            (Self::Stale(t), TaskStatus::Planning) => Ok(t.resume_planning().to_summary()),
+            (Self::Stale(t), TaskStatus::Executing) => Ok(t.resume_executing().to_summary()),
+            _ => Err(TransitionError { from, to }),
+        }
+    }
+
+    pub fn complete(self, summary: String) -> Result<TaskSummary, TransitionError> {
+        let from = self.status();
+        match self {
+            Self::Executing(t) => Ok(t.complete(summary).to_summary()),
+            Self::Reviewing(t) => Ok(t.complete(summary).to_summary()),
+            _ => Err(TransitionError { from, to: TaskStatus::Completed }),
+        }
+    }
+}
+
 impl TaskSummary {
     pub fn into_typed(self) -> AnyTask {
         let data = TaskData {
@@ -244,6 +292,38 @@ mod tests {
             }
             _ => panic!("expected Executing"),
         }
+    }
+
+    #[test]
+    fn any_task_transition_valid() {
+        let any = Task::new(test_data()).to_summary().into_typed();
+        let result = any.transition(TaskStatus::Executing);
+        assert_eq!(result.unwrap().status, TaskStatus::Executing);
+    }
+
+    #[test]
+    fn any_task_transition_invalid() {
+        let any = Task::new(test_data()).to_summary().into_typed();
+        let err = any.transition(TaskStatus::Completed).unwrap_err();
+        assert_eq!(err, TransitionError {
+            from: TaskStatus::Conceptualizing,
+            to: TaskStatus::Completed,
+        });
+    }
+
+    #[test]
+    fn any_task_complete_from_executing() {
+        let any = Task::new(test_data()).execute().to_summary().into_typed();
+        let result = any.complete("shipped".into()).unwrap();
+        assert_eq!(result.status, TaskStatus::Completed);
+        assert_eq!(result.summary.as_deref(), Some("shipped"));
+    }
+
+    #[test]
+    fn any_task_complete_from_wrong_state() {
+        let any = Task::new(test_data()).to_summary().into_typed();
+        let err = any.complete("nope".into()).unwrap_err();
+        assert_eq!(err.from, TaskStatus::Conceptualizing);
     }
 
     #[test]

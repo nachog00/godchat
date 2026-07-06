@@ -19,8 +19,14 @@ pub struct BranchResult {
 pub enum TaskError {
     ProjectNotFound,
     TaskNotFound,
-    InvalidTransition { from: TaskStatus, to: TaskStatus },
+    InvalidTransition(TransitionError),
     AlreadyCompleted,
+}
+
+impl From<TransitionError> for TaskError {
+    fn from(e: TransitionError) -> Self {
+        Self::InvalidTransition(e)
+    }
 }
 
 impl<'a> TaskService<'a> {
@@ -84,41 +90,17 @@ impl<'a> TaskService<'a> {
 
     pub fn transition(&self, id: &TaskId, to: TaskStatus) -> Result<TaskSummary, TaskError> {
         let summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
-        let from = summary.status;
-        let typed = summary.into_typed();
-
-        let new_summary = match (typed, to) {
-            (AnyTask::Conceptualizing(t), TaskStatus::Planning) => t.plan().to_summary(),
-            (AnyTask::Conceptualizing(t), TaskStatus::Executing) => t.execute().to_summary(),
-            (AnyTask::Planning(t), TaskStatus::Executing) => t.execute().to_summary(),
-            (AnyTask::Planning(t), TaskStatus::Blocked) => t.block().to_summary(),
-            (AnyTask::Executing(t), TaskStatus::Reviewing) => t.review().to_summary(),
-            (AnyTask::Executing(t), TaskStatus::Blocked) => t.block().to_summary(),
-            (AnyTask::Reviewing(t), TaskStatus::Executing) => t.revise().to_summary(),
-            (AnyTask::Blocked(t), TaskStatus::Planning) => t.plan().to_summary(),
-            (AnyTask::Blocked(t), TaskStatus::Executing) => t.execute().to_summary(),
-            (AnyTask::Stale(t), TaskStatus::Conceptualizing) => t.resume_conceptualizing().to_summary(),
-            (AnyTask::Stale(t), TaskStatus::Planning) => t.resume_planning().to_summary(),
-            (AnyTask::Stale(t), TaskStatus::Executing) => t.resume_executing().to_summary(),
-            _ => return Err(TaskError::InvalidTransition { from, to }),
-        };
-
+        let new_summary = summary.into_typed().transition(to)?;
         self.tasks.save(&new_summary);
         Ok(new_summary)
     }
 
-    pub fn complete(&self, id: &TaskId, summary: &str) -> Result<TaskSummary, TaskError> {
-        let task_summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
-        let from = task_summary.status;
-        let typed = task_summary.into_typed();
-
-        let new_summary = match typed {
-            AnyTask::Executing(t) => t.complete(summary.into()).to_summary(),
-            AnyTask::Reviewing(t) => t.complete(summary.into()).to_summary(),
-            AnyTask::Completed(_) => return Err(TaskError::AlreadyCompleted),
-            _ => return Err(TaskError::InvalidTransition { from, to: TaskStatus::Completed }),
-        };
-
+    pub fn complete(&self, id: &TaskId, text: &str) -> Result<TaskSummary, TaskError> {
+        let summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
+        if summary.status == TaskStatus::Completed {
+            return Err(TaskError::AlreadyCompleted);
+        }
+        let new_summary = summary.into_typed().complete(text.into())?;
         self.tasks.save(&new_summary);
         Ok(new_summary)
     }
@@ -299,7 +281,7 @@ mod tests {
             .transition(&result.task_id, TaskStatus::Completed)
             .unwrap_err();
 
-        assert!(matches!(err, TaskError::InvalidTransition { .. }));
+        assert!(matches!(err, TaskError::InvalidTransition(_)));
     }
 
     #[test]

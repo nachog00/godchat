@@ -12,7 +12,7 @@ pub use project::{Project, ProjectStatus};
 pub use task_id::TaskId;
 pub use task_name::TaskName;
 pub use task::{
-    AnyTask, Task, TaskData, TaskState, TaskStatus, TaskSummary,
+    AnyTask, Task, TaskData, TaskState, TaskStatus, TaskSummary, TransitionError,
     Blocked, Completed, Conceptualizing, Executing, Planning, Reviewing, Stale,
 };
 pub use tier::Tier;
