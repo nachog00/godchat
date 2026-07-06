@@ -5,3 +5,6 @@ edition.workspace = true
 
 [dependencies]
 godchat-core = { path = "../core" }
+
+[dev-dependencies]
+godchat-core = { path = "../core", features = ["test-support"] }
