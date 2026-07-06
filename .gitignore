@@ -1,0 +1,10 @@
+.bash_profile
+.bashrc
+.profile
+.zprofile
+.zshrc
+.gitconfig
+.ripgreprc
+.idea/
+.vscode/
+.mcp.json
