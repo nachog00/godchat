@@ -10,7 +10,7 @@ impl EchoSpawner {
 }
 
 impl Spawner for EchoSpawner {
-    fn spawn_command(&self, task: &Task, _brief: &ContextBrief) -> String {
+    fn spawn_command(&self, task: &TaskSummary, _brief: &ContextBrief) -> String {
         format!("gc start {}/{}", task.project_id, task.name)
     }
 }

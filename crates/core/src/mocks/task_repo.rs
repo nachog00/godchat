@@ -5,7 +5,7 @@ use crate::ports::TaskRepo;
 use crate::types::*;
 
 pub struct InMemoryTaskRepo {
-    tasks: RefCell<HashMap<TaskId, Task>>,
+    tasks: RefCell<HashMap<TaskId, TaskSummary>>,
     next_id: RefCell<i64>,
 }
 
@@ -19,22 +19,22 @@ impl InMemoryTaskRepo {
 }
 
 impl TaskRepo for InMemoryTaskRepo {
-    fn create(&self, task: &Task) -> TaskId {
+    fn create(&self, task: &Task<Conceptualizing>) -> TaskId {
         let mut next = self.next_id.borrow_mut();
         let id = TaskId::parse(*next).unwrap();
         *next += 1;
 
-        let mut stored = task.clone();
-        stored.id = id.clone();
-        self.tasks.borrow_mut().insert(id.clone(), stored);
+        let mut summary = task.to_summary();
+        summary.id = id.clone();
+        self.tasks.borrow_mut().insert(id.clone(), summary);
         id
     }
 
-    fn get(&self, id: &TaskId) -> Option<Task> {
+    fn get(&self, id: &TaskId) -> Option<TaskSummary> {
         self.tasks.borrow().get(id).cloned()
     }
 
-    fn list_by_project(&self, project_id: &ProjectId) -> Vec<Task> {
+    fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary> {
         self.tasks
             .borrow()
             .values()
@@ -43,20 +43,13 @@ impl TaskRepo for InMemoryTaskRepo {
             .collect()
     }
 
-    fn update_status(&self, id: &TaskId, status: TaskStatus) {
-        if let Some(task) = self.tasks.borrow_mut().get_mut(id) {
-            task.status = status;
-        }
+    fn save(&self, task: &TaskSummary) {
+        self.tasks
+            .borrow_mut()
+            .insert(task.id.clone(), task.clone());
     }
 
-    fn complete(&self, id: &TaskId, summary: &str) {
-        if let Some(task) = self.tasks.borrow_mut().get_mut(id) {
-            task.status = TaskStatus::Completed;
-            task.summary = Some(summary.to_owned());
-        }
-    }
-
-    fn children(&self, parent_id: &TaskId) -> Vec<Task> {
+    fn children(&self, parent_id: &TaskId) -> Vec<TaskSummary> {
         self.tasks
             .borrow()
             .values()
@@ -70,18 +63,17 @@ impl TaskRepo for InMemoryTaskRepo {
 mod tests {
     use super::*;
 
-    fn test_task() -> Task {
-        Task {
+    fn test_task() -> Task<Conceptualizing> {
+        Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
             project_id: ProjectId::parse("zaino").unwrap(),
             parent_id: None,
             name: TaskName::parse("fix-auth").unwrap(),
             title: "Fix authentication".into(),
-            status: TaskStatus::Conceptualizing,
             context_brief: None,
             summary: None,
             claude_session: None,
-        }
+        })
     }
 
     #[test]
@@ -106,39 +98,36 @@ mod tests {
         let id = repo.create(&test_task());
         let found = repo.get(&id).unwrap();
         assert_eq!(found.name, TaskName::parse("fix-auth").unwrap());
+        assert_eq!(found.status, TaskStatus::Conceptualizing);
     }
 
     #[test]
-    fn update_status() {
+    fn save_persists_state_change() {
         let repo = InMemoryTaskRepo::new();
         let id = repo.create(&test_task());
 
-        repo.update_status(&id, TaskStatus::Executing);
+        let summary = repo.get(&id).unwrap();
+        let typed = summary.into_typed();
+        match typed {
+            AnyTask::Conceptualizing(task) => {
+                let executing = task.execute();
+                repo.save(&executing.to_summary());
+            }
+            _ => panic!("expected Conceptualizing"),
+        }
 
         let found = repo.get(&id).unwrap();
         assert_eq!(found.status, TaskStatus::Executing);
     }
 
     #[test]
-    fn complete_sets_status_and_summary() {
-        let repo = InMemoryTaskRepo::new();
-        let id = repo.create(&test_task());
-
-        repo.complete(&id, "done: cursor-based resume");
-
-        let found = repo.get(&id).unwrap();
-        assert_eq!(found.status, TaskStatus::Completed);
-        assert_eq!(found.summary.as_deref(), Some("done: cursor-based resume"));
-    }
-
-    #[test]
     fn list_by_project_filters() {
         let repo = InMemoryTaskRepo::new();
         repo.create(&test_task());
-        repo.create(&Task {
+        repo.create(&Task::new(TaskData {
             project_id: ProjectId::parse("other").unwrap(),
-            ..test_task()
-        });
+            ..test_task().data
+        }));
 
         let zaino_tasks = repo.list_by_project(&ProjectId::parse("zaino").unwrap());
         assert_eq!(zaino_tasks.len(), 1);
@@ -148,11 +137,11 @@ mod tests {
     fn children_finds_subtasks() {
         let repo = InMemoryTaskRepo::new();
         let parent_id = repo.create(&test_task());
-        repo.create(&Task {
+        repo.create(&Task::new(TaskData {
             parent_id: Some(parent_id.clone()),
             name: TaskName::parse("subtask").unwrap(),
-            ..test_task()
-        });
+            ..test_task().data
+        }));
 
         let kids = repo.children(&parent_id);
         assert_eq!(kids.len(), 1);

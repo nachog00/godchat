@@ -11,7 +11,10 @@ pub use project_id::ProjectId;
 pub use project::{Project, ProjectStatus};
 pub use task_id::TaskId;
 pub use task_name::TaskName;
-pub use task::{Task, TaskStatus};
+pub use task::{
+    AnyTask, Task, TaskData, TaskState, TaskStatus, TaskSummary,
+    Blocked, Completed, Conceptualizing, Executing, Planning, Reviewing, Stale,
+};
 pub use tier::Tier;
 pub use insight::{Insight, InsightLink, LinkTarget};
 pub use context_brief::ContextBrief;

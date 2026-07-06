@@ -7,12 +7,11 @@ pub trait ProjectRepo {
 }
 
 pub trait TaskRepo {
-    fn create(&self, task: &Task) -> TaskId;
-    fn get(&self, id: &TaskId) -> Option<Task>;
-    fn list_by_project(&self, project_id: &ProjectId) -> Vec<Task>;
-    fn update_status(&self, id: &TaskId, status: TaskStatus);
-    fn complete(&self, id: &TaskId, summary: &str);
-    fn children(&self, parent_id: &TaskId) -> Vec<Task>;
+    fn create(&self, task: &Task<Conceptualizing>) -> TaskId;
+    fn get(&self, id: &TaskId) -> Option<TaskSummary>;
+    fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary>;
+    fn save(&self, task: &TaskSummary);
+    fn children(&self, parent_id: &TaskId) -> Vec<TaskSummary>;
 }
 
 pub trait InsightStore {
@@ -22,5 +21,5 @@ pub trait InsightStore {
 }
 
 pub trait Spawner {
-    fn spawn_command(&self, task: &Task, brief: &ContextBrief) -> String;
+    fn spawn_command(&self, task: &TaskSummary, brief: &ContextBrief) -> String;
 }
