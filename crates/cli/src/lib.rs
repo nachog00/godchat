@@ -1,20 +1,7 @@
 mod app;
-mod commands;
+pub mod commands;
 mod context;
 mod format;
 
-pub use app::Cli;
+pub use app::{Cli, Command};
 pub use context::Ctx;
-
-use app::Command;
-
-pub fn run(cli: &Cli, ctx: &Ctx) -> anyhow::Result<()> {
-    match &cli.command {
-        Command::Status(args) => {
-            commands::status::run(args, ctx);
-            Ok(())
-        }
-        Command::Project(cmd) => Ok(commands::project::run(cmd, ctx)?),
-        Command::Task(cmd) => Ok(commands::task::run(cmd, ctx)?),
-    }
-}

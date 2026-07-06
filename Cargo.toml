@@ -5,6 +5,7 @@ members = [
     "crates/domain",
     "crates/persistence",
     "crates/knowledge",
+    "crates/installer",
     "crates/cli",
     "crates/mcp",
     "crates/gc",

@@ -11,6 +11,12 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Set up godchat integration (directives, skills, MCP)
+    Setup,
+
+    /// Remove godchat integration points
+    Uninstall,
+
     /// Show status report across all active projects
     Status(status::Args),
 

@@ -11,5 +11,6 @@ path = "src/main.rs"
 godchat-core = { path = "../core", features = ["test-support"] }
 godchat-domain = { path = "../domain" }
 godchat-cli = { path = "../cli" }
+godchat-installer = { path = "../installer" }
 anyhow = { workspace = true }
 clap = { version = "4", features = ["derive"] }
