@@ -8,9 +8,8 @@ name = "gc"
 path = "src/main.rs"
 
 [dependencies]
-godchat-core = { path = "../core" }
+godchat-core = { path = "../core", features = ["test-support"] }
 godchat-domain = { path = "../domain" }
-godchat-persistence = { path = "../persistence" }
-godchat-knowledge = { path = "../knowledge" }
 godchat-cli = { path = "../cli" }
-godchat-mcp = { path = "../mcp" }
+anyhow = { workspace = true }
+clap = { version = "4", features = ["derive"] }

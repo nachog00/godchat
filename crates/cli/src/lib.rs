@@ -8,7 +8,7 @@ pub use context::Ctx;
 
 use app::Command;
 
-pub fn run(cli: &Cli, ctx: &Ctx) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(cli: &Cli, ctx: &Ctx) -> anyhow::Result<()> {
     match &cli.command {
         Command::Status(args) => {
             commands::status::run(args, ctx);

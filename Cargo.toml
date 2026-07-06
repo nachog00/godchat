@@ -15,5 +15,6 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
+anyhow = "1"
 strum = { version = "0.26", features = ["derive"] }
 thiserror = "2"
