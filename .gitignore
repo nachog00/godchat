@@ -1,3 +1,7 @@
+# build
+target/
+
+# env dotfiles (sandbox/devcontainer artifacts)
 .bash_profile
 .bashrc
 .profile
@@ -5,6 +9,10 @@
 .zshrc
 .gitconfig
 .ripgreprc
+
+# editor/ide
 .idea/
 .vscode/
+
+# claude
 .mcp.json
