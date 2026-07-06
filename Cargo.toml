@@ -16,3 +16,4 @@ license = "MIT"
 
 [workspace.dependencies]
 strum = { version = "0.26", features = ["derive"] }
+thiserror = "2"

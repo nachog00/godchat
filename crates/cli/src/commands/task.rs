@@ -78,14 +78,9 @@ fn run_branch(
     parent: Option<i64>,
     ctx: &Ctx,
 ) -> Result<(), CliError> {
-    let project_id = ProjectId::parse(project_id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid project id: {project_id}")))?;
-    let task_name = TaskName::parse(name)
-        .map_err(|_| CliError::InvalidInput(format!("invalid task name: {name}")))?;
-    let parent_id = parent
-        .map(|id| TaskId::parse(id)
-            .map_err(|_| CliError::InvalidInput(format!("invalid task id: {id}"))))
-        .transpose()?;
+    let project_id = ProjectId::parse(project_id)?;
+    let task_name = TaskName::parse(name)?;
+    let parent_id = parent.map(TaskId::parse).transpose()?;
 
     let result = ctx.tasks.branch(
         &project_id,
@@ -102,30 +97,22 @@ fn run_branch(
 }
 
 fn run_transition(id: i64, status: TaskStatus, ctx: &Ctx) -> Result<(), CliError> {
-    let task_id = TaskId::parse(id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid task id: {id}")))?;
+    let task_id = TaskId::parse(id)?;
     let updated = ctx.tasks.transition(&task_id, status)?;
     println!("{} → {}", updated.name, updated.status);
     Ok(())
 }
 
 fn run_complete(id: i64, summary: &str, ctx: &Ctx) -> Result<(), CliError> {
-    let task_id = TaskId::parse(id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid task id: {id}")))?;
+    let task_id = TaskId::parse(id)?;
     let updated = ctx.tasks.complete(&task_id, summary)?;
     println!("{} completed", updated.name);
     Ok(())
 }
 
 fn run_get(id: i64, ctx: &Ctx) -> Result<(), CliError> {
-    let task_id = TaskId::parse(id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid task id: {id}")))?;
-
-    let task = ctx
-        .tasks
-        .get(&task_id)
-        .ok_or_else(|| CliError::InvalidInput(format!("task {id} not found")))?;
-
+    let task_id = TaskId::parse(id)?;
+    let task = ctx.tasks.get(&task_id).ok_or(TaskError::TaskNotFound)?;
     format::print_task(&task);
     Ok(())
 }

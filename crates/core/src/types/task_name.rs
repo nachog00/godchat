@@ -3,7 +3,8 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TaskName(String);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid task name: must be non-empty, lowercase ascii, digits, or hyphens")]
 pub struct InvalidTaskName;
 
 impl TaskName {

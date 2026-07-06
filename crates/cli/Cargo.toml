@@ -6,3 +6,4 @@ edition.workspace = true
 [dependencies]
 godchat-core = { path = "../core" }
 clap = { version = "4", features = ["derive"] }
+thiserror = { workspace = true }

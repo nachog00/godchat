@@ -1,15 +1,13 @@
 use super::TransitionError;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TaskError {
+    #[error("project not found")]
     ProjectNotFound,
+    #[error("task not found")]
     TaskNotFound,
-    InvalidTransition(TransitionError),
+    #[error(transparent)]
+    InvalidTransition(#[from] TransitionError),
+    #[error("task is already completed")]
     AlreadyCompleted,
-}
-
-impl From<TransitionError> for TaskError {
-    fn from(e: TransitionError) -> Self {
-        Self::InvalidTransition(e)
-    }
 }

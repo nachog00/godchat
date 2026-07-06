@@ -60,21 +60,19 @@ fn run_list(ctx: &Ctx) -> Result<(), CliError> {
 }
 
 fn run_overview(id: &str, ctx: &Ctx) -> Result<(), CliError> {
-    let project_id = ProjectId::parse(id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid project id: {id}")))?;
+    let project_id = ProjectId::parse(id)?;
 
     let overview = ctx
         .projects
         .overview(&project_id)
-        .ok_or_else(|| CliError::InvalidInput(format!("project '{id}' not found")))?;
+        .ok_or(TaskError::ProjectNotFound)?;
 
     format::print_overview(&overview);
     Ok(())
 }
 
 fn run_add(id: &str, name: &str, tier: Tier, ctx: &Ctx) -> Result<(), CliError> {
-    let project_id = ProjectId::parse(id)
-        .map_err(|_| CliError::InvalidInput(format!("invalid project id: {id}")))?;
+    let project_id = ProjectId::parse(id)?;
 
     ctx.projects.upsert(&Project {
         id: project_id,

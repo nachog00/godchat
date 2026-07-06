@@ -8,3 +8,4 @@ test-support = []
 
 [dependencies]
 strum = { workspace = true }
+thiserror = { workspace = true }

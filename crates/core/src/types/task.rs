@@ -148,7 +148,8 @@ pub enum AnyTask {
     Stale(Task<Stale>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("cannot transition from {from} to {to}")]
 pub struct TransitionError {
     pub from: TaskStatus,
     pub to: TaskStatus,

@@ -10,10 +10,10 @@ mod project_overview;
 mod branch_result;
 mod task_error;
 
-pub use project_id::ProjectId;
+pub use project_id::{ProjectId, InvalidProjectId};
 pub use project::{Project, ProjectStatus};
-pub use task_id::TaskId;
-pub use task_name::TaskName;
+pub use task_id::{TaskId, InvalidTaskId};
+pub use task_name::{TaskName, InvalidTaskName};
 pub use task::{
     AnyTask, Task, TaskData, TaskState, TaskStatus, TaskSummary, TransitionError,
     Blocked, Completed, Conceptualizing, Executing, Planning, Reviewing, Stale,
