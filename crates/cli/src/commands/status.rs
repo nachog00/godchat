@@ -1,18 +1,17 @@
 use clap;
 
 use crate::context::Ctx;
-use crate::error::CliError;
 use crate::format;
 
 #[derive(clap::Args)]
 pub struct Args;
 
-pub fn run(_args: &Args, ctx: &Ctx) -> Result<(), CliError> {
+pub fn run(_args: &Args, ctx: &Ctx) {
     let report = ctx.projects.status_report();
 
     if report.overviews.is_empty() {
         println!("no active projects");
-        return Ok(());
+        return;
     }
 
     for (i, overview) in report.overviews.iter().enumerate() {
@@ -21,6 +20,4 @@ pub fn run(_args: &Args, ctx: &Ctx) -> Result<(), CliError> {
         }
         format::print_overview(overview);
     }
-
-    Ok(())
 }

@@ -3,8 +3,19 @@ use clap::Subcommand;
 use godchat_core::types::*;
 
 use crate::context::Ctx;
-use crate::error::CliError;
 use crate::format;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    InvalidProjectId(#[from] InvalidProjectId),
+    #[error(transparent)]
+    InvalidTaskId(#[from] InvalidTaskId),
+    #[error(transparent)]
+    InvalidTaskName(#[from] InvalidTaskName),
+    #[error(transparent)]
+    Task(#[from] TaskError),
+}
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -55,7 +66,7 @@ pub enum Command {
     },
 }
 
-pub fn run(cmd: &Command, ctx: &Ctx) -> Result<(), CliError> {
+pub fn run(cmd: &Command, ctx: &Ctx) -> Result<(), Error> {
     match cmd {
         Command::Branch {
             project_id,
@@ -77,7 +88,7 @@ fn run_branch(
     brief: &str,
     parent: Option<i64>,
     ctx: &Ctx,
-) -> Result<(), CliError> {
+) -> Result<(), Error> {
     let project_id = ProjectId::parse(project_id)?;
     let task_name = TaskName::parse(name)?;
     let parent_id = parent.map(TaskId::parse).transpose()?;
@@ -96,21 +107,21 @@ fn run_branch(
     Ok(())
 }
 
-fn run_transition(id: i64, status: TaskStatus, ctx: &Ctx) -> Result<(), CliError> {
+fn run_transition(id: i64, status: TaskStatus, ctx: &Ctx) -> Result<(), Error> {
     let task_id = TaskId::parse(id)?;
     let updated = ctx.tasks.transition(&task_id, status)?;
     println!("{} → {}", updated.name, updated.status);
     Ok(())
 }
 
-fn run_complete(id: i64, summary: &str, ctx: &Ctx) -> Result<(), CliError> {
+fn run_complete(id: i64, summary: &str, ctx: &Ctx) -> Result<(), Error> {
     let task_id = TaskId::parse(id)?;
     let updated = ctx.tasks.complete(&task_id, summary)?;
     println!("{} completed", updated.name);
     Ok(())
 }
 
-fn run_get(id: i64, ctx: &Ctx) -> Result<(), CliError> {
+fn run_get(id: i64, ctx: &Ctx) -> Result<(), Error> {
     let task_id = TaskId::parse(id)?;
     let task = ctx.tasks.get(&task_id).ok_or(TaskError::TaskNotFound)?;
     format::print_task(&task);

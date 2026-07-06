@@ -3,8 +3,15 @@ use clap::Subcommand;
 use godchat_core::types::*;
 
 use crate::context::Ctx;
-use crate::error::CliError;
 use crate::format;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    InvalidProjectId(#[from] InvalidProjectId),
+    #[error("project not found")]
+    NotFound,
+}
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -32,9 +39,12 @@ pub enum Command {
     },
 }
 
-pub fn run(cmd: &Command, ctx: &Ctx) -> Result<(), CliError> {
+pub fn run(cmd: &Command, ctx: &Ctx) -> Result<(), Error> {
     match cmd {
-        Command::List => run_list(ctx),
+        Command::List => {
+            run_list(ctx);
+            Ok(())
+        }
         Command::Overview { project_id } => run_overview(project_id, ctx),
         Command::Add {
             project_id,
@@ -44,34 +54,32 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> Result<(), CliError> {
     }
 }
 
-fn run_list(ctx: &Ctx) -> Result<(), CliError> {
+fn run_list(ctx: &Ctx) {
     let projects = ctx.projects.list();
 
     if projects.is_empty() {
         println!("no projects");
-        return Ok(());
+        return;
     }
 
     for p in &projects {
         println!("{} — {} ({}, {})", p.id, p.name, p.tier, p.status);
     }
-
-    Ok(())
 }
 
-fn run_overview(id: &str, ctx: &Ctx) -> Result<(), CliError> {
+fn run_overview(id: &str, ctx: &Ctx) -> Result<(), Error> {
     let project_id = ProjectId::parse(id)?;
 
     let overview = ctx
         .projects
         .overview(&project_id)
-        .ok_or(TaskError::ProjectNotFound)?;
+        .ok_or(Error::NotFound)?;
 
     format::print_overview(&overview);
     Ok(())
 }
 
-fn run_add(id: &str, name: &str, tier: Tier, ctx: &Ctx) -> Result<(), CliError> {
+fn run_add(id: &str, name: &str, tier: Tier, ctx: &Ctx) -> Result<(), Error> {
     let project_id = ProjectId::parse(id)?;
 
     ctx.projects.upsert(&Project {
