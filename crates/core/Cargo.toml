@@ -7,3 +7,4 @@ edition.workspace = true
 test-support = []
 
 [dependencies]
+strum = { workspace = true }

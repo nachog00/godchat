@@ -17,7 +17,8 @@ pub struct TaskSummary {
     pub claude_session: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, strum::EnumString)]
+#[strum(serialize_all = "lowercase")]
 pub enum TaskStatus {
     Conceptualizing,
     Planning,

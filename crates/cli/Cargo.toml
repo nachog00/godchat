@@ -5,4 +5,4 @@ edition.workspace = true
 
 [dependencies]
 godchat-core = { path = "../core" }
-godchat-domain = { path = "../domain" }
+clap = { version = "4", features = ["derive"] }

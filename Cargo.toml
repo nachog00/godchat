@@ -13,3 +13,6 @@ members = [
 [workspace.package]
 edition = "2024"
 license = "MIT"
+
+[workspace.dependencies]
+strum = { version = "0.26", features = ["derive"] }
