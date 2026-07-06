@@ -63,10 +63,12 @@ impl TaskRepo for InMemoryTaskRepo {
 mod tests {
     use super::*;
 
+    const ZAINO: &str = "zaino";
+
     fn test_task() -> Task<Conceptualizing> {
         Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
-            project_id: ProjectId::parse("zaino").unwrap(),
+            project_id: ProjectId::parse(ZAINO).unwrap(),
             parent_id: None,
             name: TaskName::parse("fix-auth").unwrap(),
             title: "Fix authentication".into(),
@@ -129,7 +131,7 @@ mod tests {
             ..test_task().data
         }));
 
-        let zaino_tasks = repo.list_by_project(&ProjectId::parse("zaino").unwrap());
+        let zaino_tasks = repo.list_by_project(&ProjectId::parse(ZAINO).unwrap());
         assert_eq!(zaino_tasks.len(), 1);
     }
 

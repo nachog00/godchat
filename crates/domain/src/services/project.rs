@@ -8,8 +8,8 @@ pub struct ProjectService<'a> {
 
 pub struct ProjectOverview {
     pub project: Project,
-    pub active_tasks: Vec<Task>,
-    pub blocked_tasks: Vec<Task>,
+    pub active_tasks: Vec<TaskSummary>,
+    pub blocked_tasks: Vec<TaskSummary>,
     pub completed_count: usize,
     pub total_count: usize,
 }
@@ -89,12 +89,14 @@ mod tests {
     use super::*;
     use godchat_core::mocks::*;
 
+    const ZAINO: &str = "zaino";
+
     fn setup() -> (InMemoryProjectRepo, InMemoryTaskRepo) {
         let projects = InMemoryProjectRepo::new();
         let tasks = InMemoryTaskRepo::new();
 
         projects.upsert(&Project {
-            id: ProjectId::parse("zaino").unwrap(),
+            id: ProjectId::parse(ZAINO).unwrap(),
             name: "Zaino".into(),
             tier: Tier::Critical,
             status: ProjectStatus::Active,
@@ -110,30 +112,35 @@ mod tests {
         (projects, tasks)
     }
 
-    fn make_task(project: &str, name: &str, status: TaskStatus) -> Task {
-        Task {
+    fn insert_task(tasks: &InMemoryTaskRepo, project: &str, name: &str, status: TaskStatus) {
+        let task = Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
             project_id: ProjectId::parse(project).unwrap(),
             parent_id: None,
             name: TaskName::parse(name).unwrap(),
             title: name.into(),
-            status,
             context_brief: None,
             summary: None,
             claude_session: None,
+        });
+        let id = tasks.create(&task);
+        if status != TaskStatus::Conceptualizing {
+            let mut summary = tasks.get(&id).unwrap();
+            summary.status = status;
+            tasks.save(&summary);
         }
     }
 
     #[test]
     fn overview_splits_by_status() {
         let (projects, tasks) = setup();
-        tasks.create(&make_task("zaino", "fix-auth", TaskStatus::Executing));
-        tasks.create(&make_task("zaino", "grpc-redesign", TaskStatus::Planning));
-        tasks.create(&make_task("zaino", "stale-thing", TaskStatus::Stale));
-        tasks.create(&make_task("zaino", "done-thing", TaskStatus::Completed));
+        insert_task(&tasks, ZAINO, "fix-auth", TaskStatus::Executing);
+        insert_task(&tasks, ZAINO, "grpc-redesign", TaskStatus::Planning);
+        insert_task(&tasks, ZAINO, "stale-thing", TaskStatus::Stale);
+        insert_task(&tasks, ZAINO, "done-thing", TaskStatus::Completed);
 
         let svc = ProjectService::new(&projects, &tasks);
-        let overview = svc.overview(&ProjectId::parse("zaino").unwrap()).unwrap();
+        let overview = svc.overview(&ProjectId::parse(ZAINO).unwrap()).unwrap();
 
         assert_eq!(overview.active_tasks.len(), 2);
         assert_eq!(overview.blocked_tasks.len(), 1);
