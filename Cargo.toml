@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/domain",
+    "crates/persistence",
+    "crates/knowledge",
+    "crates/cli",
+    "crates/mcp",
+    "crates/gc",
+]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
