@@ -1,4 +1,4 @@
-use godchat_core::ports::{ProjectRepo, TaskRepo};
+use godchat_core::ports::{ProjectRepo, TaskRepo, ProjectManager};
 use godchat_core::types::*;
 
 pub struct ProjectService<'a> {
@@ -6,72 +6,32 @@ pub struct ProjectService<'a> {
     tasks: &'a dyn TaskRepo,
 }
 
-pub struct ProjectOverview {
-    pub project: Project,
-    pub active_tasks: Vec<TaskSummary>,
-    pub blocked_tasks: Vec<TaskSummary>,
-    pub completed_count: usize,
-    pub total_count: usize,
-}
-
-pub struct StatusReport {
-    pub overviews: Vec<ProjectOverview>,
-}
-
 impl<'a> ProjectService<'a> {
     pub fn new(projects: &'a dyn ProjectRepo, tasks: &'a dyn TaskRepo) -> Self {
         Self { projects, tasks }
     }
+}
 
-    pub fn list(&self) -> Vec<Project> {
+impl ProjectManager for ProjectService<'_> {
+    fn list(&self) -> Vec<Project> {
         self.projects.list()
     }
 
-    pub fn get(&self, id: &ProjectId) -> Option<Project> {
+    fn get(&self, id: &ProjectId) -> Option<Project> {
         self.projects.get(id)
     }
 
-    pub fn upsert(&self, project: &Project) {
+    fn upsert(&self, project: &Project) {
         self.projects.upsert(project);
     }
 
-    pub fn overview(&self, id: &ProjectId) -> Option<ProjectOverview> {
+    fn overview(&self, id: &ProjectId) -> Option<ProjectOverview> {
         let project = self.projects.get(id)?;
-        let all_tasks = self.tasks.list_by_project(id);
-
-        let active_tasks: Vec<_> = all_tasks
-            .iter()
-            .filter(|t| matches!(
-                t.status,
-                TaskStatus::Conceptualizing
-                    | TaskStatus::Planning
-                    | TaskStatus::Executing
-                    | TaskStatus::Reviewing
-            ))
-            .cloned()
-            .collect();
-
-        let blocked_tasks: Vec<_> = all_tasks
-            .iter()
-            .filter(|t| matches!(t.status, TaskStatus::Blocked | TaskStatus::Stale))
-            .cloned()
-            .collect();
-
-        let completed_count = all_tasks
-            .iter()
-            .filter(|t| t.status == TaskStatus::Completed)
-            .count();
-
-        Some(ProjectOverview {
-            project,
-            active_tasks,
-            blocked_tasks,
-            completed_count,
-            total_count: all_tasks.len(),
-        })
+        let tasks = self.tasks.list_by_project(id);
+        Some(ProjectOverview::from_tasks(project, tasks))
     }
 
-    pub fn status_report(&self) -> StatusReport {
+    fn status_report(&self) -> StatusReport {
         let overviews = self
             .projects
             .list()
@@ -80,7 +40,7 @@ impl<'a> ProjectService<'a> {
             .filter_map(|p| self.overview(&p.id))
             .collect();
 
-        StatusReport { overviews }
+        StatusReport::from_overviews(overviews)
     }
 }
 

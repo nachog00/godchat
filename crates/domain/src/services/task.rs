@@ -1,4 +1,4 @@
-use godchat_core::ports::{ProjectRepo, TaskRepo, InsightStore, Spawner};
+use godchat_core::ports::{ProjectRepo, TaskRepo, InsightStore, Spawner, TaskManager};
 use godchat_core::types::*;
 
 pub struct TaskService<'a> {
@@ -6,27 +6,6 @@ pub struct TaskService<'a> {
     tasks: &'a dyn TaskRepo,
     insights: &'a dyn InsightStore,
     spawner: &'a dyn Spawner,
-}
-
-#[derive(Debug)]
-pub struct BranchResult {
-    pub task_id: TaskId,
-    pub claude_session: String,
-    pub spawn_command: String,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum TaskError {
-    ProjectNotFound,
-    TaskNotFound,
-    InvalidTransition(TransitionError),
-    AlreadyCompleted,
-}
-
-impl From<TransitionError> for TaskError {
-    fn from(e: TransitionError) -> Self {
-        Self::InvalidTransition(e)
-    }
 }
 
 impl<'a> TaskService<'a> {
@@ -39,7 +18,25 @@ impl<'a> TaskService<'a> {
         Self { projects, tasks, insights, spawner }
     }
 
-    pub fn branch(
+    fn build_parent_chain(&self, parent_id: Option<&TaskId>) -> Vec<TaskSummary> {
+        let mut chain = Vec::new();
+        let mut current = parent_id.cloned();
+
+        while let Some(id) = current {
+            if let Some(task) = self.tasks.get(&id) {
+                current = task.parent_id.clone();
+                chain.push(task);
+            } else {
+                break;
+            }
+        }
+
+        chain
+    }
+}
+
+impl TaskManager for TaskService<'_> {
+    fn branch(
         &self,
         project_id: &ProjectId,
         name: TaskName,
@@ -88,14 +85,14 @@ impl<'a> TaskService<'a> {
         })
     }
 
-    pub fn transition(&self, id: &TaskId, to: TaskStatus) -> Result<TaskSummary, TaskError> {
+    fn transition(&self, id: &TaskId, to: TaskStatus) -> Result<TaskSummary, TaskError> {
         let summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
         let new_summary = summary.into_typed().transition(to)?;
         self.tasks.save(&new_summary);
         Ok(new_summary)
     }
 
-    pub fn complete(&self, id: &TaskId, text: &str) -> Result<TaskSummary, TaskError> {
+    fn complete(&self, id: &TaskId, text: &str) -> Result<TaskSummary, TaskError> {
         let summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
         if summary.status == TaskStatus::Completed {
             return Err(TaskError::AlreadyCompleted);
@@ -105,28 +102,12 @@ impl<'a> TaskService<'a> {
         Ok(new_summary)
     }
 
-    pub fn get(&self, id: &TaskId) -> Option<TaskSummary> {
+    fn get(&self, id: &TaskId) -> Option<TaskSummary> {
         self.tasks.get(id)
     }
 
-    pub fn children(&self, id: &TaskId) -> Vec<TaskSummary> {
+    fn children(&self, id: &TaskId) -> Vec<TaskSummary> {
         self.tasks.children(id)
-    }
-
-    fn build_parent_chain(&self, parent_id: Option<&TaskId>) -> Vec<TaskSummary> {
-        let mut chain = Vec::new();
-        let mut current = parent_id.cloned();
-
-        while let Some(id) = current {
-            if let Some(task) = self.tasks.get(&id) {
-                current = task.parent_id.clone();
-                chain.push(task);
-            } else {
-                break;
-            }
-        }
-
-        chain
     }
 }
 
