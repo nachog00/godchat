@@ -20,6 +20,15 @@ impl Paths {
         Ok(Self { config, data, cache, claude_dir })
     }
 
+    pub fn rooted(base: &std::path::Path) -> Self {
+        Self {
+            config: base.join(".config/godchat"),
+            data: base.join(".local/share/godchat"),
+            cache: base.join(".cache/godchat"),
+            claude_dir: base.join(".claude"),
+        }
+    }
+
     pub fn claude_md(&self) -> PathBuf {
         self.claude_dir.join("CLAUDE.md")
     }

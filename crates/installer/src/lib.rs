@@ -51,7 +51,14 @@ pub struct Report {
 }
 
 pub fn setup() -> Result<Report, Error> {
-    let paths = Paths::resolve()?;
+    setup_with(&Paths::resolve()?)
+}
+
+pub fn uninstall() -> Result<Report, Error> {
+    uninstall_with(&Paths::resolve()?)
+}
+
+pub fn setup_with(paths: &Paths) -> Result<Report, Error> {
     let mut steps = Vec::new();
 
     for dir in [&paths.config, &paths.data, &paths.cache] {
@@ -63,22 +70,21 @@ pub fn setup() -> Result<Report, Error> {
         }
     }
 
-    ensure_template_files(&paths)?;
+    ensure_template_files(paths)?;
 
-    steps.push(directives::install(&paths)?);
-    steps.push(skills::install(&paths)?);
-    steps.push(mcp::install(&paths)?);
+    steps.push(directives::install(paths)?);
+    steps.push(skills::install(paths)?);
+    steps.push(mcp::install(paths)?);
 
     Ok(Report { steps })
 }
 
-pub fn uninstall() -> Result<Report, Error> {
-    let paths = Paths::resolve()?;
+pub fn uninstall_with(paths: &Paths) -> Result<Report, Error> {
     let mut steps = Vec::new();
 
-    steps.push(directives::uninstall(&paths)?);
-    steps.push(skills::uninstall(&paths)?);
-    steps.push(mcp::uninstall(&paths)?);
+    steps.push(directives::uninstall(paths)?);
+    steps.push(skills::uninstall(paths)?);
+    steps.push(mcp::uninstall(paths)?);
 
     Ok(Report { steps })
 }
@@ -96,3 +102,6 @@ fn ensure_template_files(paths: &Paths) -> Result<(), Error> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
