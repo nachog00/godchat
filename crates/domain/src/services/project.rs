@@ -73,6 +73,7 @@ mod tests {
     }
 
     fn insert_task(tasks: &InMemoryTaskRepo, project: &str, name: &str, status: TaskStatus) {
+        let now = Utc::now();
         let task = Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
             project_id: ProjectId::parse(project).unwrap(),
@@ -82,6 +83,8 @@ mod tests {
             context_brief: None,
             summary: None,
             claude_session: None,
+            created_at: now,
+            updated_at: now,
         });
         let id = tasks.create(&task);
         if status != TaskStatus::Conceptualizing {

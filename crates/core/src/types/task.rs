@@ -1,5 +1,7 @@
 use std::marker::PhantomData;
 
+use chrono::{DateTime, Utc};
+
 use super::{ProjectId, TaskId, TaskName};
 
 // -- Read path: flat, untyped, used in collections and queries --
@@ -15,6 +17,8 @@ pub struct TaskSummary {
     pub context_brief: Option<String>,
     pub summary: Option<String>,
     pub claude_session: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, strum::EnumString)]
@@ -41,6 +45,8 @@ pub struct TaskData {
     pub context_brief: Option<String>,
     pub summary: Option<String>,
     pub claude_session: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone)]
@@ -68,6 +74,8 @@ impl<S: TaskState> Task<S> {
             context_brief: self.data.context_brief.clone(),
             summary: self.data.summary.clone(),
             claude_session: self.data.claude_session.clone(),
+            created_at: self.data.created_at,
+            updated_at: self.data.updated_at,
         }
     }
 }
@@ -208,6 +216,8 @@ impl TaskSummary {
             context_brief: self.context_brief,
             summary: self.summary,
             claude_session: self.claude_session,
+            created_at: self.created_at,
+            updated_at: self.updated_at,
         };
 
         match self.status {
@@ -247,6 +257,8 @@ mod tests {
             context_brief: None,
             summary: None,
             claude_session: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
         }
     }
 

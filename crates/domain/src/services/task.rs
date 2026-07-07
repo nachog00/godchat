@@ -50,6 +50,7 @@ impl TaskManager for TaskService<'_> {
 
         let claude_session = format!("{}-{}", project_id, name);
 
+        let now = Utc::now();
         let task = Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
             project_id: project_id.clone(),
@@ -59,6 +60,8 @@ impl TaskManager for TaskService<'_> {
             context_brief: Some(context_brief),
             summary: None,
             claude_session: Some(claude_session.clone()),
+            created_at: now,
+            updated_at: now,
         });
 
         let task_id = self.tasks.create(&task);
@@ -87,7 +90,8 @@ impl TaskManager for TaskService<'_> {
 
     fn transition(&self, id: &TaskId, to: TaskStatus) -> Result<TaskSummary, TaskError> {
         let summary = self.tasks.get(id).ok_or(TaskError::TaskNotFound)?;
-        let new_summary = summary.into_typed().transition(to)?;
+        let mut new_summary = summary.into_typed().transition(to)?;
+        new_summary.updated_at = Utc::now();
         self.tasks.save(&new_summary);
         Ok(new_summary)
     }
@@ -97,7 +101,8 @@ impl TaskManager for TaskService<'_> {
         if summary.status == TaskStatus::Completed {
             return Err(TaskError::AlreadyCompleted);
         }
-        let new_summary = summary.into_typed().complete(text.into())?;
+        let mut new_summary = summary.into_typed().complete(text.into())?;
+        new_summary.updated_at = Utc::now();
         self.tasks.save(&new_summary);
         Ok(new_summary)
     }
