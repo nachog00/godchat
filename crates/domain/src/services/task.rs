@@ -178,7 +178,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(result.claude_session, format!("{ALPHA}-fix-auth"));
-        assert_eq!(result.spawn_command, format!("gc start {ALPHA}/fix-auth"));
+        assert_eq!(result.spawn_command, format!("godchat start {ALPHA}/fix-auth"));
 
         let task = svc.get(&result.task_id).unwrap();
         assert_eq!(task.status, TaskStatus::Conceptualizing);

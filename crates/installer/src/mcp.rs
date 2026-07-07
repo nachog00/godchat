@@ -10,7 +10,7 @@ const SERVER_KEY: &str = "godchat";
 
 fn server_entry() -> Value {
     json!({
-        "command": "gc",
+        "command": "godchat",
         "args": ["mcp"]
     })
 }

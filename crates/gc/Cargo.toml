@@ -1,10 +1,10 @@
 [package]
-name = "gc"
+name = "godchat"
 version = "0.1.0"
 edition.workspace = true
 
 [[bin]]
-name = "gc"
+name = "godchat"
 path = "src/main.rs"
 
 [dependencies]
