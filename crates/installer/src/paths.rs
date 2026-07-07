@@ -49,6 +49,10 @@ impl Paths {
         self.config.join("skills")
     }
 
+    pub fn db_file(&self) -> PathBuf {
+        self.data.join("godchat.db")
+    }
+
     pub fn import_line(&self) -> String {
         format!("@{}", self.directives_file().display())
     }

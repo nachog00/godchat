@@ -1,9 +1,11 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 
 use godchat_cli::{Cli, Command, Ctx};
-use godchat_core::mocks::*;
+use godchat_core::mocks::{EchoSpawner, StubInsightStore};
 use godchat_domain::services::{ProjectService, TaskService};
+use godchat_installer::Paths;
+use godchat_persistence::{SqliteProjectRepo, SqliteTaskRepo};
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -21,8 +23,12 @@ fn main() -> Result<()> {
 }
 
 fn with_ctx(f: impl FnOnce(&Ctx) -> Result<()>) -> Result<()> {
-    let projects = InMemoryProjectRepo::new();
-    let tasks = InMemoryTaskRepo::new();
+    let paths = Paths::resolve().context("failed to resolve godchat paths")?;
+    let conn = godchat_persistence::open(&paths.db_file())
+        .context("failed to open database")?;
+
+    let projects = SqliteProjectRepo::new(&conn);
+    let tasks = SqliteTaskRepo::new(&conn);
     let insights = StubInsightStore::new();
     let spawner = EchoSpawner::new();
 
