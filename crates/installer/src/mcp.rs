@@ -2,6 +2,7 @@ use std::fs;
 
 use serde_json::{Map, Value, json};
 
+use crate::backup;
 use crate::paths::Paths;
 use crate::Step;
 
@@ -14,37 +15,45 @@ fn server_entry() -> Value {
     })
 }
 
-pub fn install(paths: &Paths) -> Result<Step, crate::Error> {
+pub fn install(paths: &Paths) -> Result<Vec<Step>, crate::Error> {
     let path = paths.mcp_json();
     let mut root = read_or_init(&path)?;
 
     let servers = mcp_servers_mut(&mut root)?;
 
     if servers.contains_key(SERVER_KEY) {
-        return Ok(Step::AlreadyExists(path.display().to_string()));
+        return Ok(vec![Step::AlreadyExists(path.display().to_string())]);
     }
+
+    let mut steps = Vec::new();
+    steps.extend(backup::create(&path)?);
 
     servers.insert(SERVER_KEY.to_string(), server_entry());
     write_json(&path, &root)?;
-    Ok(Step::Modified(path.display().to_string()))
+    steps.push(Step::Modified(path.display().to_string()));
+    Ok(steps)
 }
 
-pub fn uninstall(paths: &Paths) -> Result<Step, crate::Error> {
+pub fn uninstall(paths: &Paths) -> Result<Vec<Step>, crate::Error> {
     let path = paths.mcp_json();
 
     if !path.exists() {
-        return Ok(Step::NotPresent(path.display().to_string()));
+        return Ok(vec![Step::NotPresent(path.display().to_string())]);
     }
 
     let mut root = read_or_init(&path)?;
     let servers = mcp_servers_mut(&mut root)?;
 
     if servers.remove(SERVER_KEY).is_none() {
-        return Ok(Step::NotPresent(SERVER_KEY.to_string()));
+        return Ok(vec![Step::NotPresent(SERVER_KEY.to_string())]);
     }
 
+    let mut steps = Vec::new();
+    steps.extend(backup::create(&path)?);
+
     write_json(&path, &root)?;
-    Ok(Step::Removed(path.display().to_string()))
+    steps.push(Step::Removed(path.display().to_string()));
+    Ok(steps)
 }
 
 fn read_or_init(path: &std::path::Path) -> Result<Value, crate::Error> {

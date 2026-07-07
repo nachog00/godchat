@@ -1,3 +1,4 @@
+mod backup;
 mod directives;
 mod mcp;
 mod paths;
@@ -30,6 +31,7 @@ pub enum Step {
     Created(String),
     Modified(String),
     Removed(String),
+    BackedUp(String),
     AlreadyExists(String),
     NotPresent(String),
 }
@@ -40,6 +42,7 @@ impl fmt::Display for Step {
             Self::Created(p) => write!(f, "created {p}"),
             Self::Modified(p) => write!(f, "modified {p}"),
             Self::Removed(p) => write!(f, "removed {p}"),
+            Self::BackedUp(p) => write!(f, "backed up {p}"),
             Self::AlreadyExists(p) => write!(f, "already exists: {p}"),
             Self::NotPresent(p) => write!(f, "not present: {p}"),
         }
@@ -72,9 +75,9 @@ pub fn setup_with(paths: &Paths) -> Result<Report, Error> {
 
     ensure_template_files(paths)?;
 
-    steps.push(directives::install(paths)?);
+    steps.extend(directives::install(paths)?);
     steps.push(skills::install(paths)?);
-    steps.push(mcp::install(paths)?);
+    steps.extend(mcp::install(paths)?);
 
     Ok(Report { steps })
 }
@@ -82,9 +85,9 @@ pub fn setup_with(paths: &Paths) -> Result<Report, Error> {
 pub fn uninstall_with(paths: &Paths) -> Result<Report, Error> {
     let mut steps = Vec::new();
 
-    steps.push(directives::uninstall(paths)?);
+    steps.extend(directives::uninstall(paths)?);
     steps.push(skills::uninstall(paths)?);
-    steps.push(mcp::uninstall(paths)?);
+    steps.extend(mcp::uninstall(paths)?);
 
     Ok(Report { steps })
 }

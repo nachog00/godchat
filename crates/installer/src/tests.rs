@@ -18,6 +18,7 @@ fn step_tags(steps: &[Step]) -> Vec<&'static str> {
             Step::Created(_) => "created",
             Step::Modified(_) => "modified",
             Step::Removed(_) => "removed",
+            Step::BackedUp(_) => "backed_up",
             Step::AlreadyExists(_) => "already_exists",
             Step::NotPresent(_) => "not_present",
         })
@@ -78,14 +79,18 @@ fn uninstall_reverses_setup() {
     setup_with(&paths).unwrap();
     let report = uninstall_with(&paths).unwrap();
 
-    assert!(!paths.claude_md().exists() || !fs::read_to_string(paths.claude_md()).unwrap().contains(&paths.import_line()));
+    let claude_md = fs::read_to_string(paths.claude_md()).unwrap();
+    assert!(!claude_md.contains(&paths.import_line()));
     assert!(paths.skills_link().symlink_metadata().is_err());
 
-    let mcp = fs::read_to_string(paths.mcp_json()).unwrap();
-    let mcp_json: serde_json::Value = serde_json::from_str(&mcp).unwrap();
-    assert!(mcp_json["mcpServers"]["godchat"].is_null());
+    let mcp: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(paths.mcp_json()).unwrap()).unwrap();
+    assert!(mcp["mcpServers"]["godchat"].is_null());
 
-    assert_eq!(step_tags(&report.steps), vec!["removed", "removed", "removed"]);
+    assert_eq!(
+        step_tags(&report.steps),
+        vec!["backed_up", "removed", "removed", "backed_up", "removed"],
+    );
 }
 
 #[test]
@@ -106,11 +111,59 @@ fn setup_preserves_existing_claude_md_content() {
     let existing = "# My existing CLAUDE.md\nSome content here\n";
     fs::write(paths.claude_md(), existing).unwrap();
 
-    setup_with(&paths).unwrap();
+    let report = setup_with(&paths).unwrap();
 
     let content = fs::read_to_string(paths.claude_md()).unwrap();
     assert!(content.starts_with(existing));
     assert!(content.contains(&paths.import_line()));
+
+    assert!(step_tags(&report.steps).contains(&"backed_up"));
+}
+
+#[test]
+fn setup_backs_up_claude_md_before_modifying() {
+    let (_tmp, paths) = test_paths();
+    let existing = "# My existing CLAUDE.md\n";
+    fs::write(paths.claude_md(), existing).unwrap();
+
+    setup_with(&paths).unwrap();
+
+    let backup = paths.claude_dir.join("CLAUDE.md.gc-backup");
+    assert!(backup.exists());
+    assert_eq!(fs::read_to_string(backup).unwrap(), existing);
+}
+
+#[test]
+fn setup_backs_up_mcp_json_before_modifying() {
+    let (_tmp, paths) = test_paths();
+    let existing = r#"{"mcpServers": {"other": {"command": "other"}}}"#;
+    fs::write(paths.mcp_json(), existing).unwrap();
+
+    setup_with(&paths).unwrap();
+
+    let backup = paths.claude_dir.join(".mcp.json.gc-backup");
+    assert!(backup.exists());
+    assert_eq!(fs::read_to_string(backup).unwrap(), existing);
+}
+
+#[test]
+fn backup_is_not_overwritten_on_second_run() {
+    let (_tmp, paths) = test_paths();
+    let original = "# Original content\n";
+    fs::write(paths.claude_md(), original).unwrap();
+
+    setup_with(&paths).unwrap();
+
+    // Manually modify CLAUDE.md so a second setup would want to back up again
+    let modified = fs::read_to_string(paths.claude_md()).unwrap();
+    assert_ne!(modified, original);
+
+    // Uninstall and re-setup — backup should still be the original
+    uninstall_with(&paths).unwrap();
+    setup_with(&paths).unwrap();
+
+    let backup = paths.claude_dir.join("CLAUDE.md.gc-backup");
+    assert_eq!(fs::read_to_string(backup).unwrap(), original);
 }
 
 #[test]
