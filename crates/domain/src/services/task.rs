@@ -35,6 +35,20 @@ impl TaskService {
 
         chain
     }
+
+    fn build_brief(&self, task: TaskSummary) -> Result<ContextBrief, TaskError> {
+        let project = self.projects.get(&task.project_id)
+            .ok_or(TaskError::ProjectNotFound)?;
+        let parent_chain = self.build_parent_chain(task.parent_id.as_ref());
+        let relevant_insights = self.insights.search(task.context_brief.as_deref().unwrap_or(""));
+
+        Ok(ContextBrief {
+            task,
+            project,
+            parent_chain,
+            relevant_insights,
+        })
+    }
 }
 
 impl TaskManager for TaskService {
@@ -69,18 +83,7 @@ impl TaskManager for TaskService {
         let task_id = self.tasks.create(&task);
 
         let created = self.tasks.get(&task_id).unwrap();
-        let project = self.projects.get(project_id).unwrap();
-
-        let parent_chain = self.build_parent_chain(created.parent_id.as_ref());
-        let relevant_insights = self.insights.search(created.context_brief.as_deref().unwrap_or(""));
-
-        let brief = ContextBrief {
-            task: created,
-            project,
-            parent_chain,
-            relevant_insights,
-        };
-
+        let brief = self.build_brief(created)?;
         let spawn_command = self.spawner.spawn_command(&brief.task, &brief);
 
         Ok(BranchResult {
@@ -111,6 +114,12 @@ impl TaskManager for TaskService {
 
     fn get(&self, id: &TaskId) -> Option<TaskSummary> {
         self.tasks.get(id)
+    }
+
+    fn context(&self, project_id: &ProjectId, name: &TaskName) -> Result<ContextBrief, TaskError> {
+        let task = self.tasks.get_by_name(project_id, name)
+            .ok_or(TaskError::TaskNotFound)?;
+        self.build_brief(task)
     }
 
     fn children(&self, id: &TaskId) -> Vec<TaskSummary> {
@@ -321,6 +330,35 @@ mod tests {
 
         let err = svc.complete(&result.task_id, "done again").unwrap_err();
         assert_eq!(err, TaskError::AlreadyCompleted);
+    }
+
+    #[test]
+    fn context_returns_brief_for_existing_task() {
+        let h = Harness::new();
+        let svc = h.service();
+
+        svc.branch(
+            &pid(ALPHA),
+            tname("fix-auth"),
+            "Fix authentication".into(),
+            "Auth is broken".into(),
+            None,
+        )
+        .unwrap();
+
+        let brief = svc.context(&pid(ALPHA), &tname("fix-auth")).unwrap();
+        assert_eq!(brief.task.name, tname("fix-auth"));
+        assert_eq!(brief.project.id, pid(ALPHA));
+        assert_eq!(brief.task.context_brief.as_deref(), Some("Auth is broken"));
+    }
+
+    #[test]
+    fn context_not_found() {
+        let h = Harness::new();
+        let svc = h.service();
+
+        let err = svc.context(&pid(ALPHA), &tname("nonexistent")).unwrap_err();
+        assert_eq!(err, TaskError::TaskNotFound);
     }
 
     #[test]

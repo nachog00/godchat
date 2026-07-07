@@ -58,6 +58,19 @@ impl TaskRepo for SqliteTaskRepo {
         .ok()
     }
 
+    fn get_by_name(&self, project_id: &ProjectId, name: &TaskName) -> Option<TaskSummary> {
+        let conn = self.conn.lock().unwrap();
+        conn.query_row(
+            "SELECT id, project_id, parent_id, name, title, status,
+                    context_brief, summary, claude_session,
+                    created_at, updated_at
+             FROM tasks WHERE project_id = ?1 AND name = ?2",
+            params![project_id.as_str(), name.as_str()],
+            row_to_summary,
+        )
+        .ok()
+    }
+
     fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn

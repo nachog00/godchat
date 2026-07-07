@@ -23,6 +23,7 @@ fn main() -> Result<()> {
         }),
         Command::Project(cmd) => with_ctx(|ctx| Ok(godchat_cli::commands::project::run(cmd, ctx)?)),
         Command::Task(cmd) => with_ctx(|ctx| Ok(godchat_cli::commands::task::run(cmd, ctx)?)),
+        Command::Start(args) => with_ctx(|ctx| Ok(godchat_cli::commands::start::run(args, ctx)?)),
         Command::Mcp => run_mcp(),
     }
 }

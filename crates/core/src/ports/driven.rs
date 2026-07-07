@@ -9,6 +9,7 @@ pub trait ProjectRepo: Send + Sync {
 pub trait TaskRepo: Send + Sync {
     fn create(&self, task: &Task<Conceptualizing>) -> TaskId;
     fn get(&self, id: &TaskId) -> Option<TaskSummary>;
+    fn get_by_name(&self, project_id: &ProjectId, name: &TaskName) -> Option<TaskSummary>;
     fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary>;
     fn save(&self, task: &TaskSummary);
     fn children(&self, parent_id: &TaskId) -> Vec<TaskSummary>;

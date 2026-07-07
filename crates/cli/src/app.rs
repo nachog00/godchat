@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 
-use crate::commands::{project, status, task};
+use crate::commands::{project, start, status, task};
 
 #[derive(Parser)]
 #[command(name = "godchat", about = "godchat — personal project management hub")]
@@ -27,6 +27,9 @@ pub enum Command {
     /// Manage tasks
     #[command(subcommand)]
     Task(task::Command),
+
+    /// Launch a claude session for a task
+    Start(start::Args),
 
     /// Start the MCP server (stdio transport)
     Mcp,

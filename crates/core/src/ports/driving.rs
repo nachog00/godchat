@@ -21,5 +21,6 @@ pub trait TaskManager: Send + Sync {
     fn transition(&self, id: &TaskId, to: TaskStatus) -> Result<TaskSummary, TaskError>;
     fn complete(&self, id: &TaskId, summary: &str) -> Result<TaskSummary, TaskError>;
     fn get(&self, id: &TaskId) -> Option<TaskSummary>;
+    fn context(&self, project_id: &ProjectId, name: &TaskName) -> Result<ContextBrief, TaskError>;
     fn children(&self, id: &TaskId) -> Vec<TaskSummary>;
 }

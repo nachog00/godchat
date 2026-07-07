@@ -34,6 +34,15 @@ impl TaskRepo for InMemoryTaskRepo {
         self.tasks.lock().unwrap().get(id).cloned()
     }
 
+    fn get_by_name(&self, project_id: &ProjectId, name: &TaskName) -> Option<TaskSummary> {
+        self.tasks
+            .lock()
+            .unwrap()
+            .values()
+            .find(|t| t.project_id == *project_id && t.name == *name)
+            .cloned()
+    }
+
     fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary> {
         self.tasks
             .lock()
