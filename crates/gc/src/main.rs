@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{Context, Result};
 use clap::Parser;
 
@@ -27,17 +29,17 @@ fn with_ctx(f: impl FnOnce(&Ctx) -> Result<()>) -> Result<()> {
     let conn = godchat_persistence::open(&paths.db_file())
         .context("failed to open database")?;
 
-    let projects = SqliteProjectRepo::new(&conn);
-    let tasks = SqliteTaskRepo::new(&conn);
-    let insights = StubInsightStore::new();
-    let spawner = EchoSpawner::new();
+    let projects: Arc<SqliteProjectRepo> = Arc::new(SqliteProjectRepo::new(conn.clone()));
+    let tasks: Arc<SqliteTaskRepo> = Arc::new(SqliteTaskRepo::new(conn));
+    let insights: Arc<StubInsightStore> = Arc::new(StubInsightStore::new());
+    let spawner: Arc<EchoSpawner> = Arc::new(EchoSpawner::new());
 
-    let project_svc = ProjectService::new(&projects, &tasks);
-    let task_svc = TaskService::new(&projects, &tasks, &insights, &spawner);
+    let project_svc = ProjectService::new(projects.clone(), tasks.clone());
+    let task_svc = TaskService::new(projects, tasks, insights, spawner);
 
     let ctx = Ctx {
-        projects: &project_svc,
-        tasks: &task_svc,
+        projects: Arc::new(project_svc),
+        tasks: Arc::new(task_svc),
     };
 
     f(&ctx)

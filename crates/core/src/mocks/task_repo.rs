@@ -1,42 +1,43 @@
-use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 use crate::ports::TaskRepo;
 use crate::types::*;
 
 pub struct InMemoryTaskRepo {
-    tasks: RefCell<HashMap<TaskId, TaskSummary>>,
-    next_id: RefCell<i64>,
+    tasks: Mutex<HashMap<TaskId, TaskSummary>>,
+    next_id: Mutex<i64>,
 }
 
 impl InMemoryTaskRepo {
     pub fn new() -> Self {
         Self {
-            tasks: RefCell::new(HashMap::new()),
-            next_id: RefCell::new(1),
+            tasks: Mutex::new(HashMap::new()),
+            next_id: Mutex::new(1),
         }
     }
 }
 
 impl TaskRepo for InMemoryTaskRepo {
     fn create(&self, task: &Task<Conceptualizing>) -> TaskId {
-        let mut next = self.next_id.borrow_mut();
+        let mut next = self.next_id.lock().unwrap();
         let id = TaskId::parse(*next).unwrap();
         *next += 1;
 
         let mut summary = task.to_summary();
         summary.id = id.clone();
-        self.tasks.borrow_mut().insert(id.clone(), summary);
+        self.tasks.lock().unwrap().insert(id.clone(), summary);
         id
     }
 
     fn get(&self, id: &TaskId) -> Option<TaskSummary> {
-        self.tasks.borrow().get(id).cloned()
+        self.tasks.lock().unwrap().get(id).cloned()
     }
 
     fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary> {
         self.tasks
-            .borrow()
+            .lock()
+            .unwrap()
             .values()
             .filter(|t| t.project_id == *project_id)
             .cloned()
@@ -45,13 +46,15 @@ impl TaskRepo for InMemoryTaskRepo {
 
     fn save(&self, task: &TaskSummary) {
         self.tasks
-            .borrow_mut()
+            .lock()
+            .unwrap()
             .insert(task.id.clone(), task.clone());
     }
 
     fn children(&self, parent_id: &TaskId) -> Vec<TaskSummary> {
         self.tasks
-            .borrow()
+            .lock()
+            .unwrap()
             .values()
             .filter(|t| t.parent_id.as_ref() == Some(parent_id))
             .cloned()
@@ -62,15 +65,16 @@ impl TaskRepo for InMemoryTaskRepo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mocks::fixtures::{pid, tname};
 
-    const ZAINO: &str = "zaino";
+    const ALPHA: &str = "alpha";
 
     fn test_task() -> Task<Conceptualizing> {
         Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
-            project_id: ProjectId::parse(ZAINO).unwrap(),
+            project_id: pid(ALPHA),
             parent_id: None,
-            name: TaskName::parse("fix-auth").unwrap(),
+            name: tname("fix-auth"),
             title: "Fix authentication".into(),
             context_brief: None,
             summary: None,
@@ -101,7 +105,7 @@ mod tests {
         let repo = InMemoryTaskRepo::new();
         let id = repo.create(&test_task());
         let found = repo.get(&id).unwrap();
-        assert_eq!(found.name, TaskName::parse("fix-auth").unwrap());
+        assert_eq!(found.name, tname("fix-auth"));
         assert_eq!(found.status, TaskStatus::Conceptualizing);
     }
 
@@ -129,12 +133,12 @@ mod tests {
         let repo = InMemoryTaskRepo::new();
         repo.create(&test_task());
         repo.create(&Task::new(TaskData {
-            project_id: ProjectId::parse("other").unwrap(),
+            project_id: pid("other"),
             ..test_task().data
         }));
 
-        let zaino_tasks = repo.list_by_project(&ProjectId::parse(ZAINO).unwrap());
-        assert_eq!(zaino_tasks.len(), 1);
+        let alpha_tasks = repo.list_by_project(&pid(ALPHA));
+        assert_eq!(alpha_tasks.len(), 1);
     }
 
     #[test]
@@ -143,7 +147,7 @@ mod tests {
         let parent_id = repo.create(&test_task());
         repo.create(&Task::new(TaskData {
             parent_id: Some(parent_id.clone()),
-            name: TaskName::parse("subtask").unwrap(),
+            name: tname("subtask"),
             ..test_task().data
         }));
 

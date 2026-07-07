@@ -1,23 +1,25 @@
 use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 
 use rusqlite::{Connection, Row, params};
 
 use godchat_core::ports::ProjectRepo;
 use godchat_core::types::*;
 
-pub struct SqliteProjectRepo<'a> {
-    conn: &'a Connection,
+pub struct SqliteProjectRepo {
+    conn: Arc<Mutex<Connection>>,
 }
 
-impl<'a> SqliteProjectRepo<'a> {
-    pub fn new(conn: &'a Connection) -> Self {
+impl SqliteProjectRepo {
+    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
         Self { conn }
     }
 }
 
-impl ProjectRepo for SqliteProjectRepo<'_> {
+impl ProjectRepo for SqliteProjectRepo {
     fn list(&self) -> Vec<Project> {
-        let mut stmt = self.conn
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
             .prepare("SELECT id, name, tier, status FROM projects")
             .expect("failed to prepare list query");
 
@@ -28,32 +30,32 @@ impl ProjectRepo for SqliteProjectRepo<'_> {
     }
 
     fn get(&self, id: &ProjectId) -> Option<Project> {
-        self.conn
-            .query_row(
-                "SELECT id, name, tier, status FROM projects WHERE id = ?1",
-                params![id.as_str()],
-                row_to_project,
-            )
-            .ok()
+        let conn = self.conn.lock().unwrap();
+        conn.query_row(
+            "SELECT id, name, tier, status FROM projects WHERE id = ?1",
+            params![id.as_str()],
+            row_to_project,
+        )
+        .ok()
     }
 
     fn upsert(&self, project: &Project) {
-        self.conn
-            .execute(
-                "INSERT INTO projects (id, name, tier, status)
-                 VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(id) DO UPDATE SET
-                     name = excluded.name,
-                     tier = excluded.tier,
-                     status = excluded.status",
-                params![
-                    project.id.as_str(),
-                    project.name,
-                    project.tier.to_string(),
-                    project.status.to_string(),
-                ],
-            )
-            .expect("failed to upsert project");
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO projects (id, name, tier, status)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 tier = excluded.tier,
+                 status = excluded.status",
+            params![
+                project.id.as_str(),
+                project.name,
+                project.tier.to_string(),
+                project.status.to_string(),
+            ],
+        )
+        .expect("failed to upsert project");
     }
 }
 

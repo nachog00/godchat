@@ -1,6 +1,6 @@
 use crate::types::*;
 
-pub trait ProjectManager {
+pub trait ProjectManager: Send + Sync {
     fn list(&self) -> Vec<Project>;
     fn get(&self, id: &ProjectId) -> Option<Project>;
     fn upsert(&self, project: &Project);
@@ -8,7 +8,7 @@ pub trait ProjectManager {
     fn status_report(&self) -> StatusReport;
 }
 
-pub trait TaskManager {
+pub trait TaskManager: Send + Sync {
     fn branch(
         &self,
         project_id: &ProjectId,

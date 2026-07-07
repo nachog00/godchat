@@ -1,18 +1,20 @@
+use std::sync::Arc;
+
 use godchat_core::ports::{ProjectRepo, TaskRepo, ProjectManager};
 use godchat_core::types::*;
 
-pub struct ProjectService<'a> {
-    projects: &'a dyn ProjectRepo,
-    tasks: &'a dyn TaskRepo,
+pub struct ProjectService {
+    projects: Arc<dyn ProjectRepo>,
+    tasks: Arc<dyn TaskRepo>,
 }
 
-impl<'a> ProjectService<'a> {
-    pub fn new(projects: &'a dyn ProjectRepo, tasks: &'a dyn TaskRepo) -> Self {
+impl ProjectService {
+    pub fn new(projects: Arc<dyn ProjectRepo>, tasks: Arc<dyn TaskRepo>) -> Self {
         Self { projects, tasks }
     }
 }
 
-impl ProjectManager for ProjectService<'_> {
+impl ProjectManager for ProjectService {
     fn list(&self) -> Vec<Project> {
         self.projects.list()
     }
@@ -48,23 +50,24 @@ impl ProjectManager for ProjectService<'_> {
 mod tests {
     use super::*;
     use godchat_core::mocks::*;
+    use godchat_core::mocks::fixtures::{pid, tname};
 
-    const ZAINO: &str = "zaino";
+    const ALPHA: &str = "alpha";
 
-    fn setup() -> (InMemoryProjectRepo, InMemoryTaskRepo) {
-        let projects = InMemoryProjectRepo::new();
-        let tasks = InMemoryTaskRepo::new();
+    fn setup() -> (Arc<InMemoryProjectRepo>, Arc<InMemoryTaskRepo>) {
+        let projects = Arc::new(InMemoryProjectRepo::new());
+        let tasks = Arc::new(InMemoryTaskRepo::new());
 
         projects.upsert(&Project {
-            id: ProjectId::parse(ZAINO).unwrap(),
-            name: "Zaino".into(),
+            id: pid(ALPHA),
+            name: "Alpha".into(),
             tier: Tier::Critical,
             status: ProjectStatus::Active,
         });
 
         projects.upsert(&Project {
-            id: ProjectId::parse("godchat").unwrap(),
-            name: "Godchat".into(),
+            id: pid("beta"),
+            name: "Beta".into(),
             tier: Tier::Side,
             status: ProjectStatus::Active,
         });
@@ -72,13 +75,13 @@ mod tests {
         (projects, tasks)
     }
 
-    fn insert_task(tasks: &InMemoryTaskRepo, project: &str, name: &str, status: TaskStatus) {
+    fn insert_task(tasks: &dyn TaskRepo, project: &str, name: &str, status: TaskStatus) {
         let now = Utc::now();
         let task = Task::new(TaskData {
             id: TaskId::parse(1).unwrap(),
-            project_id: ProjectId::parse(project).unwrap(),
+            project_id: pid(project),
             parent_id: None,
-            name: TaskName::parse(name).unwrap(),
+            name: tname(name),
             title: name.into(),
             context_brief: None,
             summary: None,
@@ -97,13 +100,13 @@ mod tests {
     #[test]
     fn overview_splits_by_status() {
         let (projects, tasks) = setup();
-        insert_task(&tasks, ZAINO, "fix-auth", TaskStatus::Executing);
-        insert_task(&tasks, ZAINO, "grpc-redesign", TaskStatus::Planning);
-        insert_task(&tasks, ZAINO, "stale-thing", TaskStatus::Stale);
-        insert_task(&tasks, ZAINO, "done-thing", TaskStatus::Completed);
+        insert_task(tasks.as_ref(), ALPHA, "fix-auth", TaskStatus::Executing);
+        insert_task(tasks.as_ref(), ALPHA, "grpc-redesign", TaskStatus::Planning);
+        insert_task(tasks.as_ref(), ALPHA, "stale-thing", TaskStatus::Stale);
+        insert_task(tasks.as_ref(), ALPHA, "done-thing", TaskStatus::Completed);
 
-        let svc = ProjectService::new(&projects, &tasks);
-        let overview = svc.overview(&ProjectId::parse(ZAINO).unwrap()).unwrap();
+        let svc = ProjectService::new(projects.clone(), tasks.clone());
+        let overview = svc.overview(&pid(ALPHA)).unwrap();
 
         assert_eq!(overview.active_tasks.len(), 2);
         assert_eq!(overview.blocked_tasks.len(), 1);
@@ -114,22 +117,22 @@ mod tests {
     #[test]
     fn overview_missing_project_returns_none() {
         let (projects, tasks) = setup();
-        let svc = ProjectService::new(&projects, &tasks);
+        let svc = ProjectService::new(projects.clone(), tasks.clone());
 
-        assert!(svc.overview(&ProjectId::parse("nonexistent").unwrap()).is_none());
+        assert!(svc.overview(&pid("nonexistent")).is_none());
     }
 
     #[test]
     fn status_report_excludes_archived() {
         let (projects, tasks) = setup();
         projects.upsert(&Project {
-            id: ProjectId::parse("old-stuff").unwrap(),
+            id: pid("old-stuff"),
             name: "Old".into(),
             tier: Tier::Idea,
             status: ProjectStatus::Archived,
         });
 
-        let svc = ProjectService::new(&projects, &tasks);
+        let svc = ProjectService::new(projects.clone(), tasks.clone());
         let report = svc.status_report();
 
         assert_eq!(report.overviews.len(), 2);
@@ -139,7 +142,7 @@ mod tests {
     #[test]
     fn status_report_empty_projects_have_zero_tasks() {
         let (projects, tasks) = setup();
-        let svc = ProjectService::new(&projects, &tasks);
+        let svc = ProjectService::new(projects.clone(), tasks.clone());
         let report = svc.status_report();
 
         assert!(report.overviews.iter().all(|o| o.total_count == 0));

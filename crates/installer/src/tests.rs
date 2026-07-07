@@ -2,6 +2,7 @@ use std::fs;
 
 use tempfile::TempDir;
 
+use crate::StepKind::{self, *};
 use crate::{Paths, Step, setup_with, uninstall_with};
 
 fn test_paths() -> (TempDir, Paths) {
@@ -11,18 +12,8 @@ fn test_paths() -> (TempDir, Paths) {
     (tmp, paths)
 }
 
-fn step_tags(steps: &[Step]) -> Vec<&'static str> {
-    steps
-        .iter()
-        .map(|s| match s {
-            Step::Created(_) => "created",
-            Step::Modified(_) => "modified",
-            Step::Removed(_) => "removed",
-            Step::BackedUp(_) => "backed_up",
-            Step::AlreadyExists(_) => "already_exists",
-            Step::NotPresent(_) => "not_present",
-        })
-        .collect()
+fn step_kinds(steps: &[Step]) -> Vec<StepKind> {
+    steps.iter().map(Step::kind).collect()
 }
 
 #[test]
@@ -47,8 +38,8 @@ fn setup_creates_dirs_and_integration_points() {
     assert!(mcp_json["mcpServers"]["godchat"].is_object());
 
     assert_eq!(
-        step_tags(&report.steps),
-        vec!["created", "created", "created", "created", "created", "modified"],
+        step_kinds(&report.steps),
+        vec![Created, Created, Created, Created, Created, Modified],
     );
 }
 
@@ -60,15 +51,8 @@ fn setup_is_idempotent() {
     let report = setup_with(&paths).unwrap();
 
     assert_eq!(
-        step_tags(&report.steps),
-        vec![
-            "already_exists",
-            "already_exists",
-            "already_exists",
-            "already_exists",
-            "already_exists",
-            "already_exists",
-        ],
+        step_kinds(&report.steps),
+        vec![AlreadyExists, AlreadyExists, AlreadyExists, AlreadyExists, AlreadyExists, AlreadyExists],
     );
 }
 
@@ -79,8 +63,7 @@ fn uninstall_reverses_setup() {
     setup_with(&paths).unwrap();
     let report = uninstall_with(&paths).unwrap();
 
-    let claude_md = fs::read_to_string(paths.claude_md()).unwrap();
-    assert!(!claude_md.contains(&paths.import_line()));
+    assert!(!paths.claude_md().exists());
     assert!(paths.skills_link().symlink_metadata().is_err());
 
     let mcp: serde_json::Value =
@@ -88,9 +71,20 @@ fn uninstall_reverses_setup() {
     assert!(mcp["mcpServers"]["godchat"].is_null());
 
     assert_eq!(
-        step_tags(&report.steps),
-        vec!["backed_up", "removed", "removed", "backed_up", "removed"],
+        step_kinds(&report.steps),
+        vec![BackedUp, Removed, Removed, BackedUp, Removed],
     );
+}
+
+#[test]
+fn uninstall_deletes_claude_md_if_only_import_line() {
+    let (_tmp, paths) = test_paths();
+
+    setup_with(&paths).unwrap();
+    assert!(paths.claude_md().exists());
+
+    uninstall_with(&paths).unwrap();
+    assert!(!paths.claude_md().exists());
 }
 
 #[test]
@@ -100,8 +94,8 @@ fn uninstall_on_clean_slate_is_safe() {
     let report = uninstall_with(&paths).unwrap();
 
     assert_eq!(
-        step_tags(&report.steps),
-        vec!["not_present", "not_present", "not_present"],
+        step_kinds(&report.steps),
+        vec![NotPresent, NotPresent, NotPresent],
     );
 }
 
@@ -117,7 +111,7 @@ fn setup_preserves_existing_claude_md_content() {
     assert!(content.starts_with(existing));
     assert!(content.contains(&paths.import_line()));
 
-    assert!(step_tags(&report.steps).contains(&"backed_up"));
+    assert!(step_kinds(&report.steps).contains(&BackedUp));
 }
 
 #[test]

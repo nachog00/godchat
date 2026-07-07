@@ -26,6 +26,16 @@ pub enum Error {
     Json(#[from] serde_json::Error),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepKind {
+    Created,
+    Modified,
+    Removed,
+    BackedUp,
+    AlreadyExists,
+    NotPresent,
+}
+
 #[derive(Debug)]
 pub enum Step {
     Created(String),
@@ -34,6 +44,19 @@ pub enum Step {
     BackedUp(String),
     AlreadyExists(String),
     NotPresent(String),
+}
+
+impl Step {
+    pub fn kind(&self) -> StepKind {
+        match self {
+            Self::Created(_) => StepKind::Created,
+            Self::Modified(_) => StepKind::Modified,
+            Self::Removed(_) => StepKind::Removed,
+            Self::BackedUp(_) => StepKind::BackedUp,
+            Self::AlreadyExists(_) => StepKind::AlreadyExists,
+            Self::NotPresent(_) => StepKind::NotPresent,
+        }
+    }
 }
 
 impl fmt::Display for Step {

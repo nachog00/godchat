@@ -1,33 +1,34 @@
-use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 use crate::ports::ProjectRepo;
 use crate::types::*;
 
 pub struct InMemoryProjectRepo {
-    projects: RefCell<HashMap<ProjectId, Project>>,
+    projects: Mutex<HashMap<ProjectId, Project>>,
 }
 
 impl InMemoryProjectRepo {
     pub fn new() -> Self {
         Self {
-            projects: RefCell::new(HashMap::new()),
+            projects: Mutex::new(HashMap::new()),
         }
     }
 }
 
 impl ProjectRepo for InMemoryProjectRepo {
     fn list(&self) -> Vec<Project> {
-        self.projects.borrow().values().cloned().collect()
+        self.projects.lock().unwrap().values().cloned().collect()
     }
 
     fn get(&self, id: &ProjectId) -> Option<Project> {
-        self.projects.borrow().get(id).cloned()
+        self.projects.lock().unwrap().get(id).cloned()
     }
 
     fn upsert(&self, project: &Project) {
         self.projects
-            .borrow_mut()
+            .lock()
+            .unwrap()
             .insert(project.id.clone(), project.clone());
     }
 }
@@ -35,11 +36,12 @@ impl ProjectRepo for InMemoryProjectRepo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mocks::fixtures::pid;
 
     fn test_project() -> Project {
         Project {
-            id: ProjectId::parse("zaino").unwrap(),
-            name: "Zaino".into(),
+            id: pid("alpha"),
+            name: "Alpha".into(),
             tier: Tier::Critical,
             status: ProjectStatus::Active,
         }
@@ -54,14 +56,13 @@ mod tests {
 
         let found = repo.get(&project.id).unwrap();
         assert_eq!(found.id, project.id);
-        assert_eq!(found.name, "Zaino");
+        assert_eq!(found.name, project.name);
     }
 
     #[test]
     fn get_missing_returns_none() {
         let repo = InMemoryProjectRepo::new();
-        let id = ProjectId::parse("nonexistent").unwrap();
-        assert!(repo.get(&id).is_none());
+        assert!(repo.get(&pid("nonexistent")).is_none());
     }
 
     #[test]
@@ -70,8 +71,8 @@ mod tests {
 
         repo.upsert(&test_project());
         repo.upsert(&Project {
-            id: ProjectId::parse("godchat").unwrap(),
-            name: "Godchat".into(),
+            id: pid("beta"),
+            name: "Beta".into(),
             tier: Tier::Side,
             status: ProjectStatus::Active,
         });

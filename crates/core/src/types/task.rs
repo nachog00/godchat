@@ -250,7 +250,7 @@ mod tests {
     fn test_data() -> TaskData {
         TaskData {
             id: TaskId::parse(1).unwrap(),
-            project_id: ProjectId::parse("zaino").unwrap(),
+            project_id: ProjectId::parse("alpha").unwrap(),
             parent_id: None,
             name: TaskName::parse("fix-auth").unwrap(),
             title: "Fix auth".into(),

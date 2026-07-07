@@ -1,4 +1,5 @@
 use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, Row, params};
@@ -6,59 +7,60 @@ use rusqlite::{Connection, Row, params};
 use godchat_core::ports::TaskRepo;
 use godchat_core::types::*;
 
-pub struct SqliteTaskRepo<'a> {
-    conn: &'a Connection,
+pub struct SqliteTaskRepo {
+    conn: Arc<Mutex<Connection>>,
 }
 
-impl<'a> SqliteTaskRepo<'a> {
-    pub fn new(conn: &'a Connection) -> Self {
+impl SqliteTaskRepo {
+    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
         Self { conn }
     }
 }
 
-impl TaskRepo for SqliteTaskRepo<'_> {
+impl TaskRepo for SqliteTaskRepo {
     fn create(&self, task: &Task<Conceptualizing>) -> TaskId {
+        let conn = self.conn.lock().unwrap();
         let s = task.to_summary();
-        self.conn
-            .execute(
-                "INSERT INTO tasks (project_id, parent_id, name, title, status,
-                                    context_brief, summary, claude_session,
-                                    created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                params![
-                    s.project_id.as_str(),
-                    s.parent_id.as_ref().map(TaskId::as_i64),
-                    s.name.as_str(),
-                    s.title,
-                    s.status.to_string(),
-                    s.context_brief,
-                    s.summary,
-                    s.claude_session,
-                    s.created_at.to_rfc3339(),
-                    s.updated_at.to_rfc3339(),
-                ],
-            )
-            .expect("failed to insert task");
+        conn.execute(
+            "INSERT INTO tasks (project_id, parent_id, name, title, status,
+                                context_brief, summary, claude_session,
+                                created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                s.project_id.as_str(),
+                s.parent_id.as_ref().map(TaskId::as_i64),
+                s.name.as_str(),
+                s.title,
+                s.status.to_string(),
+                s.context_brief,
+                s.summary,
+                s.claude_session,
+                s.created_at.to_rfc3339(),
+                s.updated_at.to_rfc3339(),
+            ],
+        )
+        .expect("failed to insert task");
 
-        let id = self.conn.last_insert_rowid();
+        let id = conn.last_insert_rowid();
         TaskId::parse(id).expect("sqlite rowid should be positive")
     }
 
     fn get(&self, id: &TaskId) -> Option<TaskSummary> {
-        self.conn
-            .query_row(
-                "SELECT id, project_id, parent_id, name, title, status,
-                        context_brief, summary, claude_session,
-                        created_at, updated_at
-                 FROM tasks WHERE id = ?1",
-                params![id.as_i64()],
-                row_to_summary,
-            )
-            .ok()
+        let conn = self.conn.lock().unwrap();
+        conn.query_row(
+            "SELECT id, project_id, parent_id, name, title, status,
+                    context_brief, summary, claude_session,
+                    created_at, updated_at
+             FROM tasks WHERE id = ?1",
+            params![id.as_i64()],
+            row_to_summary,
+        )
+        .ok()
     }
 
     fn list_by_project(&self, project_id: &ProjectId) -> Vec<TaskSummary> {
-        let mut stmt = self.conn
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
             .prepare(
                 "SELECT id, project_id, parent_id, name, title, status,
                         context_brief, summary, claude_session,
@@ -74,25 +76,26 @@ impl TaskRepo for SqliteTaskRepo<'_> {
     }
 
     fn save(&self, task: &TaskSummary) {
-        self.conn
-            .execute(
-                "UPDATE tasks SET status = ?1, context_brief = ?2, summary = ?3,
-                                  claude_session = ?4, updated_at = ?5
-                 WHERE id = ?6",
-                params![
-                    task.status.to_string(),
-                    task.context_brief,
-                    task.summary,
-                    task.claude_session,
-                    task.updated_at.to_rfc3339(),
-                    task.id.as_i64(),
-                ],
-            )
-            .expect("failed to update task");
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE tasks SET status = ?1, context_brief = ?2, summary = ?3,
+                              claude_session = ?4, updated_at = ?5
+             WHERE id = ?6",
+            params![
+                task.status.to_string(),
+                task.context_brief,
+                task.summary,
+                task.claude_session,
+                task.updated_at.to_rfc3339(),
+                task.id.as_i64(),
+            ],
+        )
+        .expect("failed to update task");
     }
 
     fn children(&self, parent_id: &TaskId) -> Vec<TaskSummary> {
-        let mut stmt = self.conn
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
             .prepare(
                 "SELECT id, project_id, parent_id, name, title, status,
                         context_brief, summary, claude_session,

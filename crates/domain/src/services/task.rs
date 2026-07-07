@@ -1,19 +1,21 @@
+use std::sync::Arc;
+
 use godchat_core::ports::{ProjectRepo, TaskRepo, InsightStore, Spawner, TaskManager};
 use godchat_core::types::*;
 
-pub struct TaskService<'a> {
-    projects: &'a dyn ProjectRepo,
-    tasks: &'a dyn TaskRepo,
-    insights: &'a dyn InsightStore,
-    spawner: &'a dyn Spawner,
+pub struct TaskService {
+    projects: Arc<dyn ProjectRepo>,
+    tasks: Arc<dyn TaskRepo>,
+    insights: Arc<dyn InsightStore>,
+    spawner: Arc<dyn Spawner>,
 }
 
-impl<'a> TaskService<'a> {
+impl TaskService {
     pub fn new(
-        projects: &'a dyn ProjectRepo,
-        tasks: &'a dyn TaskRepo,
-        insights: &'a dyn InsightStore,
-        spawner: &'a dyn Spawner,
+        projects: Arc<dyn ProjectRepo>,
+        tasks: Arc<dyn TaskRepo>,
+        insights: Arc<dyn InsightStore>,
+        spawner: Arc<dyn Spawner>,
     ) -> Self {
         Self { projects, tasks, insights, spawner }
     }
@@ -35,7 +37,7 @@ impl<'a> TaskService<'a> {
     }
 }
 
-impl TaskManager for TaskService<'_> {
+impl TaskManager for TaskService {
     fn branch(
         &self,
         project_id: &ProjectId,
@@ -120,28 +122,29 @@ impl TaskManager for TaskService<'_> {
 mod tests {
     use super::*;
     use godchat_core::mocks::*;
+    use godchat_core::mocks::fixtures::{pid, tid, tname};
 
-    const ZAINO: &str = "zaino";
+    const ALPHA: &str = "alpha";
 
     struct Harness {
-        projects: InMemoryProjectRepo,
-        tasks: InMemoryTaskRepo,
-        insights: StubInsightStore,
-        spawner: EchoSpawner,
+        projects: Arc<InMemoryProjectRepo>,
+        tasks: Arc<InMemoryTaskRepo>,
+        insights: Arc<StubInsightStore>,
+        spawner: Arc<EchoSpawner>,
     }
 
     impl Harness {
         fn new() -> Self {
             let h = Self {
-                projects: InMemoryProjectRepo::new(),
-                tasks: InMemoryTaskRepo::new(),
-                insights: StubInsightStore::new(),
-                spawner: EchoSpawner::new(),
+                projects: Arc::new(InMemoryProjectRepo::new()),
+                tasks: Arc::new(InMemoryTaskRepo::new()),
+                insights: Arc::new(StubInsightStore::new()),
+                spawner: Arc::new(EchoSpawner::new()),
             };
 
             h.projects.upsert(&Project {
-                id: ProjectId::parse(ZAINO).unwrap(),
-                name: "Zaino".into(),
+                id: pid(ALPHA),
+                name: "Alpha".into(),
                 tier: Tier::Critical,
                 status: ProjectStatus::Active,
             });
@@ -149,8 +152,13 @@ mod tests {
             h
         }
 
-        fn service(&self) -> TaskService<'_> {
-            TaskService::new(&self.projects, &self.tasks, &self.insights, &self.spawner)
+        fn service(&self) -> TaskService {
+            TaskService::new(
+                self.projects.clone(),
+                self.tasks.clone(),
+                self.insights.clone(),
+                self.spawner.clone(),
+            )
         }
     }
 
@@ -161,16 +169,16 @@ mod tests {
 
         let result = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("fix-auth").unwrap(),
+                &pid(ALPHA),
+                tname("fix-auth"),
                 "Fix authentication".into(),
                 "Auth is broken because...".into(),
                 None,
             )
             .unwrap();
 
-        assert_eq!(result.claude_session, "zaino-fix-auth");
-        assert_eq!(result.spawn_command, "gc start zaino/fix-auth");
+        assert_eq!(result.claude_session, format!("{ALPHA}-fix-auth"));
+        assert_eq!(result.spawn_command, format!("gc start {ALPHA}/fix-auth"));
 
         let task = svc.get(&result.task_id).unwrap();
         assert_eq!(task.status, TaskStatus::Conceptualizing);
@@ -184,8 +192,8 @@ mod tests {
 
         let err = svc
             .branch(
-                &ProjectId::parse("nonexistent").unwrap(),
-                TaskName::parse("whatever").unwrap(),
+                &pid("nonexistent"),
+                tname("whatever"),
                 "nope".into(),
                 "nope".into(),
                 None,
@@ -202,8 +210,8 @@ mod tests {
 
         let parent = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("grpc-redesign").unwrap(),
+                &pid(ALPHA),
+                tname("grpc-redesign"),
                 "Redesign gRPC".into(),
                 "top level".into(),
                 None,
@@ -212,8 +220,8 @@ mod tests {
 
         let child = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("handle-reconnects").unwrap(),
+                &pid(ALPHA),
+                tname("handle-reconnects"),
                 "Handle reconnects".into(),
                 "child context".into(),
                 Some(parent.task_id.clone()),
@@ -222,7 +230,7 @@ mod tests {
 
         let children = svc.children(&parent.task_id);
         assert_eq!(children.len(), 1);
-        assert_eq!(children[0].name, TaskName::parse("handle-reconnects").unwrap());
+        assert_eq!(children[0].name, tname("handle-reconnects"));
 
         let _ = child;
     }
@@ -234,8 +242,8 @@ mod tests {
 
         let result = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("task-a").unwrap(),
+                &pid(ALPHA),
+                tname("task-a"),
                 "Task A".into(),
                 "brief".into(),
                 None,
@@ -255,8 +263,8 @@ mod tests {
 
         let result = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("task-b").unwrap(),
+                &pid(ALPHA),
+                tname("task-b"),
                 "Task B".into(),
                 "brief".into(),
                 None,
@@ -277,8 +285,8 @@ mod tests {
 
         let result = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("task-c").unwrap(),
+                &pid(ALPHA),
+                tname("task-c"),
                 "Task C".into(),
                 "brief".into(),
                 None,
@@ -300,8 +308,8 @@ mod tests {
 
         let result = svc
             .branch(
-                &ProjectId::parse(ZAINO).unwrap(),
-                TaskName::parse("task-d").unwrap(),
+                &pid(ALPHA),
+                tname("task-d"),
                 "Task D".into(),
                 "brief".into(),
                 None,
@@ -321,7 +329,7 @@ mod tests {
         let svc = h.service();
 
         let err = svc
-            .transition(&TaskId::parse(999).unwrap(), TaskStatus::Executing)
+            .transition(&tid(999), TaskStatus::Executing)
             .unwrap_err();
 
         assert_eq!(err, TaskError::TaskNotFound);

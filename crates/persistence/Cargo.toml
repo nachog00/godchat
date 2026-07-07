@@ -10,4 +10,5 @@ rusqlite = { version = "0.35", features = ["bundled"] }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+godchat-core = { path = "../core", features = ["test-support"] }
 tempfile = "3"

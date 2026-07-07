@@ -49,7 +49,11 @@ pub fn uninstall(paths: &Paths) -> Result<Vec<Step>, crate::Error> {
     let mut steps = Vec::new();
     steps.extend(backup::create(&claude_md)?);
 
-    write_lines(&claude_md, &filtered)?;
+    if filtered.is_empty() {
+        fs::remove_file(&claude_md)?;
+    } else {
+        write_lines(&claude_md, &filtered)?;
+    }
     steps.push(Step::Removed(claude_md.display().to_string()));
     Ok(steps)
 }
