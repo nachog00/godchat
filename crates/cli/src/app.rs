@@ -27,4 +27,7 @@ pub enum Command {
     /// Manage tasks
     #[command(subcommand)]
     Task(task::Command),
+
+    /// Start the MCP server (stdio transport)
+    Mcp,
 }

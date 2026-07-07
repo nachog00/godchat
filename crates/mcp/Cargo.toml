@@ -6,3 +6,10 @@ edition.workspace = true
 [dependencies]
 godchat-core = { path = "../core" }
 godchat-domain = { path = "../domain" }
+rmcp = { version = "2", features = ["server", "transport-io", "macros"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[dev-dependencies]
+godchat-core = { path = "../core", features = ["test-support"] }

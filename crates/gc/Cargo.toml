@@ -12,6 +12,9 @@ godchat-core = { path = "../core", features = ["test-support"] }
 godchat-domain = { path = "../domain" }
 godchat-cli = { path = "../cli" }
 godchat-installer = { path = "../installer" }
+godchat-mcp = { path = "../mcp" }
 godchat-persistence = { path = "../persistence" }
 anyhow = { workspace = true }
 clap = { version = "4", features = ["derive"] }
+rmcp = { version = "2", features = ["transport-io"] }
+tokio = { version = "1", features = ["macros", "rt"] }
